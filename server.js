@@ -19,7 +19,7 @@ const FILES = {
   '/': ['app.html', 'text/html; charset=utf-8'], '/index.html': ['app.html', 'text/html; charset=utf-8'],
   '/app.html': ['app.html', 'text/html; charset=utf-8'], '/premium.html': ['premium.html', 'text/html; charset=utf-8'],
   '/privacy.html': ['privacy.html', 'text/html; charset=utf-8'], '/terms.html': ['terms.html', 'text/html; charset=utf-8'],
-  '/privacy': ['privacy.html', 'text/html; charset=utf-8'], '/terms': ['terms.html', 'text/html; charset=utf-8'],
+  '/privacy': ['privacy.html', 'text/html; charset=utf-8'], '/ev.js': ['ev.js', 'application/javascript; charset=utf-8'], '/terms': ['terms.html', 'text/html; charset=utf-8'],
   '/bgm.mp3': ['bgm.mp3', 'audio/mpeg'],
 };
 for (const n of ["done", "eight", "eighteen", "eleven", "fifteen", "five", "four", "fourteen", "letsgo", "next", "nine", "nineteen", "one", "rest", "seven", "seventeen", "six", "sixteen", "ten", "thirteen", "three", "twelve", "twenty", "two","beat"]) FILES['/voice/' + n + '.mp3'] = ['voice/' + n + '.mp3', 'audio/mpeg'];
@@ -39,7 +39,7 @@ function redis(cmd){const url=upEnv('upstashredisresturl'),tok=upEnv('upstashred
     const rq=https.request({host:u.host,path:u.pathname==='/'?'/':u.pathname,method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)},timeout:8000},r=>{let b='';r.on('data',d=>b+=d);r.on('end',()=>{try{res(JSON.parse(b).result)}catch(e){res(null)}})});
     rq.on('error',()=>res(null));rq.on('timeout',()=>{rq.destroy();res(null)});rq.end(body)})}
 const ME_CACHE=new Map(); // 토큰 → uid (잠깐 기억해서 Pi 서버에 매번 묻지 않게)
-async function uidOf(token){if(!token)return null;const c=ME_CACHE.get(token);if(c&&Date.now()-c.t<3600e3){stPi(c.uid);return c.uid}const me=await piMe(String(token));if(!me)return null;ME_CACHE.set(token,{uid:me.uid,t:Date.now()});stPi(me.uid);if(me.username)redis(['HSET','oh:names',me.uid,me.username]).catch(()=>{});return me.uid}
+async function uidOf(token){if(!token)return null;const c=ME_CACHE.get(token);if(c&&Date.now()-c.t<3600e3){stPi(c.uid);return c.uid}const me=await piMe(String(token));if(!me)return null;ME_CACHE.set(token,{uid:me.uid,t:Date.now()});try{await EVT.seen(me.uid,me.username)}catch(e){}stPi(me.uid);if(me.username)redis(['HSET','oh:names',me.uid,me.username]).catch(()=>{});return me.uid}
 // ===== 프리미엄: 항목별 0.1π 또는 100토큰, 오늘 하루 열림 (한국 자정에 다시 잠김) =====
 const AD_PT = 10, AD_MAX = 20; // 광고 1회 10토큰, 하루 20회
 function rankSet(uid, bal) { return redis(['ZADD', 'oh:rank', String(bal || 0), uid]).catch(() => null) } // 토큰 순위
@@ -68,6 +68,8 @@ const IS_TESTNET = !!upEnv('testnet');
 let PIB = null; function piBackend() { if (PIB) return PIB; try { const m = require('pi-backend'); const P = m.default || m; PIB = new P(upEnv('piapikey'), upEnv('piwalletseed')); } catch (e) { console.log('pi-backend', e.message) } return PIB }
 // ===== 사장님만 보는 통계 (/stats?key=...) — 맞고와 같은 방식, Upstash에 계속 저장 =====
 const STATS_KEY = upEnv('statskey') || 'a7c31e94';
+// 12월 출석·초대 이벤트
+const EVT = require('./ev_server.js')({ redis, P: 'oh:' + (IS_TESTNET ? 't:' : ''), statsKey: STATS_KEY, existed: async uid => !!(Number(await redis(['HEXISTS', 'oh:names', uid])) || Number(await redis(['EXISTS', 'oh:me:' + uid, 'oh:pt:' + uid]))) });
 const SP = 'oh:st:' + (IS_TESTNET ? 't:' : ''); // 테스트넷 기록은 따로
 const stIncr = (k, n) => { const d = kstDay(); const c = n == null ? 'INCR' : 'INCRBYFLOAT', a = n == null ? [] : [String(n)]; redis([c, SP + k + ':' + d, ...a]).catch(() => {}); redis([c, SP + k + ':all', ...a]).catch(() => {}) };
 const stAdd = async (k, v) => { const d = kstDay(); redis(['SADD', SP + k + ':' + d, v]).catch(() => {}); return redis(['SADD', SP + k + ':all', v]).catch(() => 0) };
@@ -100,12 +102,13 @@ http.createServer(async (req, res) => {
     let st = { bal: 0, streak: 0, last: '', run: 0, adDay: '', adN: 0 }; try { const v = await redis(['GET', 'oh:pt:' + uid]); if (v) st = Object.assign(st, JSON.parse(v)) } catch (e) {}
     if (st.last !== today && st.last !== yest) { st.streak = 0; st.run = 0 } // 하루 빠지면 처음부터
     const out = (done, award) => JSON.stringify({ ok: true, bal: st.bal, streak: st.streak, run: st.run || 0, done, award, adN: st.adDay === today ? st.adN : 0, adMax: AD_MAX, un: null });
+    if (st.last === today) EVT.att(uid).catch(() => {});
     if (q.peek || st.last === today) { if (st.bal > 0) rankSet(uid, st.bal); const o = JSON.parse(out(st.last === today, 0)); o.un = await unlocks(uid); res.writeHead(200); return res.end(JSON.stringify(o)); }
     st.streak = st.streak >= 7 ? 1 : st.streak + 1; st.run = (st.run || 0) + 1; const award = 10 + (st.streak === 7 ? 30 : 0);
     st.bal += award; st.last = today;
     const r = await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)]);
     if (r !== 'OK') { res.writeHead(500); return res.end('{"ok":false}'); }
-    rankSet(uid, st.bal); stIncr('ck');
+    rankSet(uid, st.bal); stIncr('ck'); EVT.att(uid).catch(() => {});
     const o = JSON.parse(out(true, award)); o.un = await unlocks(uid); res.writeHead(200); return res.end(JSON.stringify(o));
   }
   if (url === '/rank' && req.method === 'POST') { // 토큰 순위 상위 20명 + 내 순위 (아이디는 일부 가려서)
@@ -180,6 +183,11 @@ http.createServer(async (req, res) => {
 <div class=c>처음 방문한 기기 언어: ${langs.length ? langs.slice(0, 10).map(([k, v]) => k + ' <b>' + v + '</b>').join(' · ') : '아직 없어요'}</div>
 <p class=n>날짜는 한국 시간 기준 · 저장: ${ok ? 'Upstash (계속 유지)' : '저장소 연결 안 됨'} · 방문은 이 기능을 넣은 뒤부터 세요</p>`);
   }
+  if (url === '/ev' && req.method === 'POST') { // 12월 이벤트: 내 출석·초대 + 순위, {ref}면 초대 등록
+    const q = await body(req); const uid = await uidOf(q.token); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(await EVT.api(uid, q)));
+  }
+  if (url === '/evadmin') { const h = await EVT.admin(new URL(req.url, 'http://x').searchParams.get('key')); res.writeHead(h ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(h || 'Not found'); }
   if (url === '/auth' && req.method === 'POST') {
     const { token } = await body(req); const me = token ? await piMe(String(token)) : null;
     res.writeHead(me ? 200 : 401, { 'Content-Type': 'application/json' });
