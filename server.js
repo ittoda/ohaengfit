@@ -47,8 +47,8 @@ const PREM_ITEMS = ['body', 'food', 'ex', 'nut', 'palm'], PREM_PI = 0.1, PREM_TO
 async function getJSON(k, d) { try { const v = await redis(['GET', k]); return v ? JSON.parse(v) : d } catch (e) { return d } }
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
 async function unlockMap(uid) { const m = await getJSON('oh:un:' + uid, {}); return m && !Array.isArray(m) && typeof m === 'object' ? m : {} }
-async function unlocks(uid) { const m = await unlockMap(uid), d = kstDay(); return Object.keys(m).filter(k => m[k] === d) } // 오늘 연 항목만 (자정에 다시 잠김)
-async function addUnlock(uid, item) { const m = await unlockMap(uid); m[item] = kstDay(); await redis(['SET', 'oh:un:' + uid, JSON.stringify(m)]); return unlocks(uid) }
+async function unlocks(uid) { const m = await unlockMap(uid), d = kstDay(), open = Object.keys(m).filter(k => m[k] === 'P' || m[k] === d); return open.concat(Object.keys(m).filter(k => m[k] === 'P').map(k => k + '*')) } // Pi로 산 항목('P')은 계속, 토큰으로 연 항목은 오늘만. 'k*' = Pi로 소장
+async function addUnlock(uid, item, paid) { const m = await unlockMap(uid); m[item] = (paid || m[item] === 'P') ? 'P' : kstDay(); await redis(['SET', 'oh:un:' + uid, JSON.stringify(m)]); return unlocks(uid) }
 function piApi(method, p, data) { // Pi 서버 결제 API (앱 키는 Render 환경변수 PI_API_KEY)
   const key = upEnv('piapikey'); if (!key) return Promise.resolve(null);
   return new Promise(res => { const b = data ? JSON.stringify(data) : '';
@@ -60,7 +60,7 @@ async function finishPay(paymentId, txid) { // 결제 완료 처리 + 항목 열
   const item = p.metadata && p.metadata.item; if (PREM_ITEMS.indexOf(item) < 0 || Number(p.amount) < PREM_PI) return null;
   if (!(p.status && p.status.developer_completed)) { const tx = txid || (p.transaction && p.transaction.txid); if (!tx) return null; const c = await piApi('POST', '/payments/' + encodeURIComponent(paymentId) + '/complete', { txid: tx }); if (!c) return null }
   if ((await redis(['SET', SP + 'paid:' + paymentId, '1', 'NX', 'EX', '2592000'])) === 'OK') { stIncr('pay'); stIncr('payPi', Number(p.amount) || 0); redis(['HINCRBY', SP + 'item', item, '1']).catch(() => {}) }
-  return addUnlock(p.user_uid, item);
+  return addUnlock(p.user_uid, item, true);
 }
 // ===== 테스트넷 전용: 앱 → 사용자 테스트 파이 보내기 (메인넷 지갑 신청 조건: 5명) =====
 // Render 테스트넷 서비스에서 TESTNET=1, PI_API_KEY(테스트넷 앱 키), PI_WALLET_SEED(테스트넷 지갑 S...) 를 넣으면 작동
@@ -91,6 +91,7 @@ http.createServer(async (req, res) => {
     let q; try { q = await new Promise((ok) => { let b = ''; req.on('data', d => { b += d; if (b.length > 600000) req.destroy() }); req.on('end', () => { try { ok(JSON.parse(b || '{}')) } catch (e) { ok({}) } }) }) } catch (e) { q = {} }
     const uid = await uidOf(q.token); res.setHeader('Content-Type', 'application/json');
     if (!uid) { res.writeHead(401); return res.end('{"ok":false}'); }
+    if (q.wipe) { await redis(['DEL', 'oh:me:' + uid]); res.writeHead(200); return res.end('{"ok":true}'); } // 내 정보 지우기 (결제 기록은 남겨요)
     if (q.data && typeof q.data === 'object') { const r = await redis(['SET', 'oh:me:' + uid, JSON.stringify(q.data).slice(0, 500000)]); res.writeHead(200); return res.end(JSON.stringify({ ok: r === 'OK' })); }
     const v = await redis(['GET', 'oh:me:' + uid]); let data = null; try { data = v ? JSON.parse(v) : null } catch (e) {}
     res.writeHead(200); return res.end(JSON.stringify({ ok: true, data }));
