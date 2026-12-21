@@ -92,8 +92,9 @@ http.createServer(async (req, res) => {
     const uid = await uidOf(q.token); res.setHeader('Content-Type', 'application/json');
     if (!uid) { res.writeHead(401); return res.end('{"ok":false}'); }
     if (q.wipe) { await redis(['DEL', 'oh:me:' + uid]); res.writeHead(200); return res.end('{"ok":true}'); } // 내 정보 지우기 (결제 기록은 남겨요)
-    if (q.data && typeof q.data === 'object') { const r = await redis(['SET', 'oh:me:' + uid, JSON.stringify(q.data).slice(0, 500000)]); res.writeHead(200); return res.end(JSON.stringify({ ok: r === 'OK' })); }
+    if (q.data && typeof q.data === 'object') { delete q.data.photo; /* 프로필 사진은 폰에만 저장해요(서버에 보내지 않음) */ const r = await redis(['SET', 'oh:me:' + uid, JSON.stringify(q.data).slice(0, 500000)]); res.writeHead(200); return res.end(JSON.stringify({ ok: r === 'OK' })); }
     const v = await redis(['GET', 'oh:me:' + uid]); let data = null; try { data = v ? JSON.parse(v) : null } catch (e) {}
+    if (data && data.photo) { delete data.photo; redis(['SET', 'oh:me:' + uid, JSON.stringify(data)]).catch(() => {}); } // 예전에 저장된 프로필 사진은 지워요
     res.writeHead(200); return res.end(JSON.stringify({ ok: true, data }));
   }
   if (url === '/checkin' && req.method === 'POST') { // 출석 체크: 하루 10토큰, 7일째 +30 (7일 = 100토큰), 한국 날짜 기준. run = 끊기지 않은 전체 연속 출석일(출석왕 이벤트용)
