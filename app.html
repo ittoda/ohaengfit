@@ -139,7 +139,8 @@ select,input{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 .need{background:#f7f3ff;border:1px solid #e2d8fb}.need b{font-size:14px}.need ul{margin:6px 0 0;padding-left:18px}.need li{font-size:13px;line-height:1.5;margin:3px 0}
 .wipe{margin-top:10px;color:#b23a3a!important;border-color:#f0c9c9!important}.grp-h{font-weight:800;font-size:15px;margin:14px 4px 2px}.grp-n{font-size:11.5px;color:#7a6f8f;margin:0 4px 8px;line-height:1.4}
 .grp-s{font-weight:800;font-size:13.5px;margin:10px 2px 6px;color:#4a3a73}.cult-tag{font-size:12px;background:#f3eefe;color:#5a3aa8;border-radius:10px;padding:7px 10px;margin:0 0 10px;line-height:1.45}
-.hlt-b{font-size:12px;background:#e9f7ee;color:#1f6b3a;padding:7px 12px;line-height:1.4;border-bottom:1px solid #cfe9d8}.mi{position:relative}.mcost{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:800;color:#9a6b12;background:#fff6df;border:1px solid #f0dca8;border-radius:999px;padding:2px 8px 2px 4px}.mcost .coin{width:16px;height:16px;margin:0;vertical-align:0}.mcost.ok{color:#1f6b3a;background:#e9f7ee;border-color:#cfe9d8;padding:2px 8px}
+.hlt-b{font-size:12px;background:#e9f7ee;color:#1f6b3a;padding:7px 12px;line-height:1.4;border-bottom:1px solid #cfe9d8}.prem .pg{border-top:1px solid var(--ln);margin-top:12px;padding-top:12px}.prem .pg:first-of-type{border-top:0;margin-top:4px;padding-top:0}.prem .grp-s{margin:0 0 2px;padding-left:0;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--sub)}.prem .pi .ic{width:40px;flex:none}.prem .pg-n{font-size:12px;color:var(--sub);line-height:1.5;margin:4px 0 0;margin-inline-start:52px;word-break:keep-all}.prem>.note{margin-top:14px;padding-top:12px;border-top:1px solid var(--ln)}
+.mi{position:relative}.mcost{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:800;color:#9a6b12;background:#fff6df;border:1px solid #f0dca8;border-radius:999px;padding:2px 8px 2px 4px}.mcost .coin{width:16px;height:16px;margin:0;vertical-align:0}.mcost.ok{color:#1f6b3a;background:#e9f7ee;border-color:#cfe9d8;padding:2px 8px}
 @media (prefers-color-scheme:dark){.mcost{background:#3a2f17;border-color:#5a4a20;color:#f0c96a}.mcost.ok{background:#1f3a29;border-color:#2f5a3f;color:#8fd6a6}}
 .rdl{text-align:center;padding:26px 18px 18px}.rdl-ic{position:relative;display:inline-block;font-size:52px;line-height:1}.rdl-lk{position:absolute;right:-12px;bottom:-4px;font-size:22px}.rdl h3{font-size:20px;margin:12px 0 8px}
 .rdl-cost{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#fff6df,#ffe9b3);color:#8a5a0a;border:1px solid #f0d58f;border-radius:999px;padding:6px 16px 6px 8px;font-size:15px}.rdl-cost b{font-size:20px}.rdl-cost .coin{width:24px;height:24px;margin:0}
@@ -387,12 +388,13 @@ function homeView(){
    mi('gh','💞',t('궁합'),t('두 사람의 기운이 얼마나 잘 어울리는지 봐요'))+
    mi('song','🎵',t('오늘의 노래와 글귀'),t('오늘 기분과 오행에 맞는 노래 5곡'))+'</div>';
   h+='<div class="c prem"><div class="sect"><b>👑 '+t('프리미엄')+'</b><span class="lock">'+(PREM_FREE?'🎁 FREE':t('항목당 0.1π 또는 100포인트'))+'</span></div>'+
-   '<div class="grp-s">'+t('🌿 생활 건강 팁')+'</div>'+PREM.filter(function(p){return p[0]!='palm'}).map(function(p){return pi(p)}).join('')+
-   '<p class="note">'+t('🌿 생활 건강 팁 · 진단이나 치료가 아니에요. 몸이 불편하면 전문가와 상담하세요.')+'</p>'+
-   '<div class="grp-s">'+t('🔮 전통 풀이')+'</div>'+PREM.filter(function(p){return p[0]=='palm'}).map(function(p){return pi(p)}).join('')+
+   '<div class="pg"><div class="grp-s">'+noEm(t('🌿 생활 건강 팁'))+'</div>'+PREM.filter(function(p){return p[0]!='palm'}).map(function(p){return pi(p)}).join('')+
+   '<p class="pg-n">'+noEm(t('🌿 생활 건강 팁 · 진단이나 치료가 아니에요. 몸이 불편하면 전문가와 상담하세요.'))+'</p></div>'+
+   '<div class="pg"><div class="grp-s">'+noEm(t('🔮 전통 풀이'))+'</div>'+PREM.filter(function(p){return p[0]=='palm'}).map(function(p){return pi(p)}).join('')+'</div>'+
    '<p class="note">'+t('π로 산 항목은 계속 볼 수 있어요. 다시 로그인해도 또 결제하지 않아요.')+'</p></div>';
   h+='<p class="note" style="text-align:center">'+t('토정비결·사주·운세는 전통 계산법을 바탕으로 한 재미와 참고용이에요.')+'</p>';
   return h}
+function noEm(x){return String(x).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\s]+/u,'')}
 function mi(v,ic,x,s){var c=RDC[v],ok=c&&rdOk(v);return '<button class="mi" onclick="go(\''+v+'\')">'+(c?'<span class="mcost'+(ok?' ok':'')+'">'+(ok?'✓ '+t('열림'):'<span class="coin">'+LOGO+'</span>'+c)+'</span>':'')+'<span class="ic">'+ic+'</span><b>'+x+'</b><small>'+s+'</small></button>'}
 /* ===== 전통 풀이: 포인트로 열기 =====
    오늘의 운세 10(오늘 하루) · 토정비결 150(그해) · 사주팔자 200(계속) · 궁합 500(그 상대와 계속)
