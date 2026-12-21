@@ -109,7 +109,7 @@ select,input{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 .link{background:none;border:0;color:var(--sub);font-size:14px;margin-top:12px;text-decoration:underline;padding:8px}
 .lang{width:auto;padding:5px 8px;font-size:13px;border-radius:999px;background:var(--card)}
 .ltop{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:16px}
-.hbar{display:flex;justify-content:space-between;align-items:center;margin:-4px 0 8px}
+.hbar{display:flex;justify-content:flex-end;gap:8px;align-items:center;margin:-4px 0 8px}body:has(#evBtn:not([style*="none"])) .hbar{padding-left:88px}.hbar .lang{max-width:132px;text-overflow:ellipsis}@media(max-width:360px){.hbar .lang{max-width:100px}}
 .snd{background:var(--card);border:1px solid var(--ln);color:var(--tx);border-radius:999px;padding:4px 12px;font-size:13px}
 .kv2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.kv2 div{background:var(--bg);border-radius:12px;padding:10px;font-size:12px;color:var(--sub)}.kv2 b{display:block;font-size:14px;color:var(--tx);margin-top:3px;word-break:keep-all}
 .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mgrid.sm{grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}
@@ -788,6 +788,6 @@ try{var DV=ls('oh_dev');if(!DV){DV=Date.now().toString(36)+Math.random().toStrin
 render();
 
 </script>
-<script>window.EVCFG={app:'Ohaeng Fit',link:/pinet\.com$/.test(location.hostname)?location.origin:'https://ohaengfit4844.pinet.com',tok:function(){return piTok()},lang:function(){return LANG},bottom:84};</script><script src="/ev.js" defer></script>
+<script>window.EVCFG={app:'Ohaeng Fit',link:/pinet\.com$/.test(location.hostname)?location.origin:'https://ohaengfit4844.pinet.com',tok:function(){return piTok()},lang:function(){return LANG},show:function(){try{return VIEW==='intro'||VIEW==='home'||!VIEW}catch(e){return true}},top:10};</script><script src="/ev.js" defer></script>
 </body>
 </html>
