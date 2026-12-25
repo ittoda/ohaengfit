@@ -157,6 +157,10 @@ select,input{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 .ipv-f{margin-top:12px;padding-top:10px;border-top:1px dashed color-mix(in srgb,var(--ec) 35%,#ddd);font-size:12.5px;color:#6a5f80;line-height:1.5;word-break:keep-all}
 .ipv .ipc{display:block;margin-top:6px;font-size:11.5px;color:#8a7fa3;line-height:1.45;word-break:keep-all}
 @media (prefers-color-scheme:dark){.ipv{background:var(--card);background:linear-gradient(165deg,color-mix(in srgb,var(--ec) 22%,var(--card)),var(--card) 60%);border-color:color-mix(in srgb,var(--ec) 35%,#3a2f55)}.ipv .ipt{color:var(--tx)}.ipv-d,.ipv-f,.ipv .ipc{color:var(--sub)}}
+
+/* 좁은 화면 머리줄: 버튼 줄바꿈 방지, 제목은 남는 폭 안에서 */
+.top .back{white-space:nowrap;flex:none}.top>span{flex:none}.top>span button{white-space:nowrap}.top b{flex:1 1 auto;min-width:0;line-height:1.3}
+@media (max-width:360px){.top{gap:6px}.top b{font-size:16px}.top .back{padding:6px 9px;font-size:13px}.snd{padding:4px 9px;font-size:12px}}
 </style>
 </head>
 <body>
