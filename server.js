@@ -42,7 +42,8 @@ const ME_CACHE=new Map(); // 토큰 → uid (잠깐 기억해서 Pi 서버에 �
 async function uidOf(token){if(!token)return null;const c=ME_CACHE.get(token);if(c&&Date.now()-c.t<3600e3){stPi(c.uid);return c.uid}const me=await piMe(String(token));if(!me)return null;ME_CACHE.set(token,{uid:me.uid,t:Date.now()});try{await EVT.seen(me.uid,me.username)}catch(e){}stPi(me.uid);if(me.username)redis(['HSET','oh:names',me.uid,me.username]).catch(()=>{});return me.uid}
 // ===== 프리미엄: 항목별 0.1π 또는 100토큰, 오늘 하루 열림 (한국 자정에 다시 잠김) =====
 const AD_PT = 10, AD_MAX = 20; // 광고 1회 10토큰, 하루 20회
-function rankSet(uid, bal) { return redis(['ZADD', 'oh:rank', String(bal || 0), uid]).catch(() => null) } // 토큰 순위
+function ern(st) { if (st.earn == null) st.earn = st.bal || 0; return st.earn } // 지금까지 받은 토큰 합계 (써도 줄지 않아요). 처음엔 보유 토큰에서 시작
+function rankSet(uid, st) { return redis(['ZADD', 'oh:rank', 'GT', String(ern(st)), uid]).catch(() => null) } // 활동 순위: 받은 토큰 누적, 점수는 올라가기만 해요
 const PREM_ITEMS = ['body', 'food', 'ex', 'nut', 'palm'], PREM_PI = 0.1, PREM_TOKENS = 100;
 async function getJSON(k, d) { try { const v = await redis(['GET', k]); return v ? JSON.parse(v) : d } catch (e) { return d } }
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
@@ -109,12 +110,12 @@ http.createServer(async (req, res) => {
     if (st.last !== today && st.last !== yest) { st.streak = 0; st.run = 0 } // 하루 빠지면 처음부터
     const out = (done, award) => JSON.stringify({ ok: true, bal: st.bal, streak: st.streak, run: st.run || 0, done, award, welcome, adN: st.adDay === today ? st.adN : 0, adMax: AD_MAX, un: null });
     if (st.last === today) EVT.att(uid).catch(() => {});
-    if (q.peek || st.last === today) { if (st.bal > 0) rankSet(uid, st.bal); const o = JSON.parse(out(st.last === today, 0)); o.un = await unlocks(uid); o.rd = await rdMap(uid); res.writeHead(200); return res.end(JSON.stringify(o)); }
+    if (q.peek || st.last === today) { if (st.bal > 0 || st.earn) rankSet(uid, st); const o = JSON.parse(out(st.last === today, 0)); o.un = await unlocks(uid); o.rd = await rdMap(uid); res.writeHead(200); return res.end(JSON.stringify(o)); }
     st.streak = st.streak >= 7 ? 1 : st.streak + 1; st.run = (st.run || 0) + 1; const award = 10 + (st.streak === 7 ? 30 : 0);
-    st.bal += award; st.last = today;
+    ern(st); st.earn += award; st.bal += award; st.last = today;
     const r = await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)]);
     if (r !== 'OK') { res.writeHead(500); return res.end('{"ok":false}'); }
-    rankSet(uid, st.bal); stIncr('ck'); EVT.att(uid).catch(() => {});
+    rankSet(uid, st); stIncr('ck'); EVT.att(uid).catch(() => {});
     const o = JSON.parse(out(true, award)); o.un = await unlocks(uid); o.rd = await rdMap(uid); res.writeHead(200); return res.end(JSON.stringify(o));
   }
   if (url === '/rank' && req.method === 'POST') { // 토큰 순위 상위 20명 + 내 순위 (아이디는 일부 가려서)
@@ -140,9 +141,9 @@ http.createServer(async (req, res) => {
       const used = await redis(['SET', 'oh:ad:' + adId, uid, 'NX', 'EX', '172800']); // 같은 광고로 두 번 받기 방지
       if (used !== 'OK') { res.writeHead(200); return res.end('{"ok":false,"why":"used"}'); }
     } // 광고 승인 전에는 Pi가 광고 번호를 안 줘요 → 하루 20회 제한만 두고 지급 (맞고와 같은 방식, 앱 안 토큰일 뿐)
-    st.adN++; st.bal = (st.bal || 0) + AD_PT;
+    st.adN++; ern(st); st.earn += AD_PT; st.bal = (st.bal || 0) + AD_PT;
     if ((await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)])) !== 'OK') { res.writeHead(500); return res.end('{"ok":false}'); }
-    rankSet(uid, st.bal); stIncr('ad'); res.writeHead(200); return res.end(JSON.stringify({ ok: true, award: AD_PT, bal: st.bal, adN: st.adN, adMax: AD_MAX }));
+    rankSet(uid, st); stIncr('ad'); res.writeHead(200); return res.end(JSON.stringify({ ok: true, award: AD_PT, bal: st.bal, adN: st.adN, adMax: AD_MAX }));
   }
   if (url === '/read/unlock' && req.method === 'POST') { // 전통 풀이를 포인트로 열기
     const q = await body(req); const uid = await uidOf(q.token); res.setHeader('Content-Type', 'application/json');
@@ -152,9 +153,9 @@ http.createServer(async (req, res) => {
     let ks = Array.isArray(m[item]) ? m[item] : []; if (item === 'today') ks = ks.filter(k => k.indexOf(kstDay() + '|') === 0);
     if (ks.indexOf(key) >= 0) { m[item] = ks; res.writeHead(200); return res.end(JSON.stringify({ ok: true, bal: st.bal || 0, rd: m })); }
     if ((st.bal || 0) < cost) { res.writeHead(200); return res.end(JSON.stringify({ ok: false, why: 'bal', bal: st.bal || 0, rd: m })); }
-    st.bal -= cost; if ((await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)])) !== 'OK') { res.writeHead(500); return res.end('{"ok":false}'); }
+    ern(st); st.bal -= cost; if ((await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)])) !== 'OK') { res.writeHead(500); return res.end('{"ok":false}'); }
     ks.push(key); m[item] = ks.slice(-40); await redis(['SET', 'oh:rd:' + uid, JSON.stringify(m)]);
-    rankSet(uid, st.bal); stIncr('rd'); redis(['HINCRBY', SP + 'item', 'rd_' + item, '1']).catch(() => {});
+    rankSet(uid, st); stIncr('rd'); redis(['HINCRBY', SP + 'item', 'rd_' + item, '1']).catch(() => {});
     res.writeHead(200); return res.end(JSON.stringify({ ok: true, bal: st.bal, rd: m }));
   }
   if (url === '/premium/token' && req.method === 'POST') { // 100토큰으로 열기
@@ -163,8 +164,8 @@ http.createServer(async (req, res) => {
     let un = await unlocks(uid); const st = await getJSON('oh:pt:' + uid, { bal: 0, streak: 0, last: '' });
     if (un.indexOf(q.item) >= 0) { res.writeHead(200); return res.end(JSON.stringify({ ok: true, bal: st.bal, un })); }
     if ((st.bal || 0) < PREM_TOKENS) { res.writeHead(200); return res.end(JSON.stringify({ ok: false, why: 'bal', bal: st.bal || 0, un })); }
-    st.bal -= PREM_TOKENS; if ((await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)])) !== 'OK') { res.writeHead(500); return res.end('{"ok":false}'); }
-    rankSet(uid, st.bal); stIncr('tk'); redis(['HINCRBY', SP + 'item', q.item, '1']).catch(() => {}); un = await addUnlock(uid, q.item); res.writeHead(200); return res.end(JSON.stringify({ ok: true, bal: st.bal, un }));
+    ern(st); st.bal -= PREM_TOKENS; if ((await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)])) !== 'OK') { res.writeHead(500); return res.end('{"ok":false}'); }
+    rankSet(uid, st); stIncr('tk'); redis(['HINCRBY', SP + 'item', q.item, '1']).catch(() => {}); un = await addUnlock(uid, q.item); res.writeHead(200); return res.end(JSON.stringify({ ok: true, bal: st.bal, un }));
   }
   if (url === '/pay/approve' && req.method === 'POST') { // Pi 결제 승인
     const q = await body(req); const uid = await uidOf(q.token); res.setHeader('Content-Type', 'application/json');
@@ -196,7 +197,7 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>오행핏 통계</title><style>body{font-family:sans-serif;background:#241446;color:#f3eeff;padding:16px;line-height:1.6}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #4a3480;padding:7px 3px;text-align:center}th{color:#c9b6ff;font-weight:600}b{color:#ffd66b;font-size:1.35em}.n{opacity:.65;font-size:.85em}.c{background:#33205e;border-radius:14px;padding:12px 14px;margin:12px 0}</style>
 <h2>🌿 오행핏 통계${IS_TESTNET ? ' (테스트넷)' : ''}</h2>
-<div class=c>누적 방문 기기 <b>${T[1]}</b> · 누적 Pi 로그인 <b>${T[2]}</b><br>출석 체크 <b>${T[3]}</b>회 · 광고 보상 <b>${T[4]}</b>회<br>포인트로 열기 <b>${T[5]}</b>회 · 파이 결제 <b>${T[6]}</b>건 (<b>${T[7]}</b> π)<br>토큰 순위에 오른 사람 <b>${ranked || 0}</b>명</div>
+<div class=c>누적 방문 기기 <b>${T[1]}</b> · 누적 Pi 로그인 <b>${T[2]}</b><br>출석 체크 <b>${T[3]}</b>회 · 광고 보상 <b>${T[4]}</b>회<br>포인트로 열기 <b>${T[5]}</b>회 · 파이 결제 <b>${T[6]}</b>건 (<b>${T[7]}</b> π)<br>활동 순위에 오른 사람 <b>${ranked || 0}</b>명</div>
 <table><tr><th>날짜</th><th>방문</th><th>Pi 로그인</th><th>출석</th><th>광고</th><th>포인트열기</th><th>결제</th><th>π</th></tr>${td}</table>
 <div class=c>프리미엄 많이 연 항목: ${items.length ? items.map(([k, v]) => (IT[k] || k) + ' <b>' + v + '</b>').join(' · ') : '아직 없어요'}</div>
 <div class=c>처음 방문한 기기 언어: ${langs.length ? langs.slice(0, 10).map(([k, v]) => k + ' <b>' + v + '</b>').join(' · ') : '아직 없어요'}</div>
