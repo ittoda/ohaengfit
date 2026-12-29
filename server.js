@@ -74,7 +74,7 @@ let PIB = null; function piBackend() { if (PIB) return PIB; try { const m = requ
 // ===== 사장님만 보는 통계 (/stats?key=...) — 맞고와 같은 방식, Upstash에 계속 저장 =====
 const STATS_KEY = upEnv('statskey') || 'a7c31e94';
 // 12월 출석·초대 이벤트
-const EVT = require('./ev_server.js')({ redis, P: 'oh:' + (IS_TESTNET ? 't:' : ''), statsKey: STATS_KEY, existed: async uid => !!(Number(await redis(['HEXISTS', 'oh:names', uid])) || Number(await redis(['EXISTS', 'oh:me:' + uid, 'oh:pt:' + uid]))) });
+const EVT = require('./ev_server.js')({ redis, P: 'oh:' + (IS_TESTNET ? 't:' : ''), statsKey: STATS_KEY, reward: { u: 'pt', a: [1000, 300, 2000, 1000, 300, 200], give: async (uid, n) => { const st = await getJSON('oh:pt:' + uid, { bal: 0, streak: 0, last: '' }); st.bal = (st.bal || 0) + n; if ((await redis(['SET', 'oh:pt:' + uid, JSON.stringify(st)])) !== 'OK') throw new Error('save') } }, existed: async uid => !!(Number(await redis(['HEXISTS', 'oh:names', uid])) || Number(await redis(['EXISTS', 'oh:me:' + uid, 'oh:pt:' + uid]))) });
 const SP = 'oh:st:' + (IS_TESTNET ? 't:' : ''); // 테스트넷 기록은 따로
 const stIncr = (k, n) => { const d = kstDay(); const c = n == null ? 'INCR' : 'INCRBYFLOAT', a = n == null ? [] : [String(n)]; redis([c, SP + k + ':' + d, ...a]).catch(() => {}); redis([c, SP + k + ':all', ...a]).catch(() => {}) };
 const stAdd = async (k, v) => { const d = kstDay(); redis(['SADD', SP + k + ':' + d, v]).catch(() => {}); return redis(['SADD', SP + k + ':all', v]).catch(() => 0) };
