@@ -410,7 +410,7 @@ function rankOpen(re){if(!re){RKT=0;rankLoad()}openSheet('<div id="rkSheet">'+ra
 function rankCard(){if(!RK)return '<p class="sub" style="text-align:center">…</p>';var h='<div class="rk"><div class="sect"><b>🏆 '+t('활동 순위')+'</b>'+(RK.me?'<span class="bal">'+t('나의 순위')+' '+t('{0}위',RK.me.r)+'</span>':'')+'</div><p class="sub" style="margin:2px 0 8px;font-size:12px">'+t('출석·광고로 받은 포인트를 모두 더한 순위예요. 포인트를 써도 순위는 내려가지 않아요.')+'</p>';
   if(!RK.top.length)h+='<p class="sub" style="text-align:center">'+t('아직 순위가 없어요')+'</p>';
   RK.top.slice(0,10).forEach(function(x,i){h+='<div class="rkr'+(x.me?' me':'')+'"><span class="rkn">'+(i<3?['🥇','🥈','🥉'][i]:(i+1))+'</span><span class="rku">'+esc(x.n)+'</span><b><span class="coin">'+LOGO+'</span>'+x.s+'</b></div>'});
-  return h+'<p class="note">🎁 '+t('매달 포인트를 많이 모은 분께 건강용품을 드릴 예정이에요. Pi 정책에 따라 바뀌거나 빠질 수 있어요.')+'</p></div>'}
+  return h+'</div>'}
 async function adWatch(){if(ADBUSY)return;var tk=piTok();if(!tk||!window.Pi||!Pi.Ads){toast(t('광고 준비 중이에요'));return}
   ADBUSY=true;render();var done=function(m){ADBUSY=false;if(m)toast(m);render()};
   var lim=function(p,ms){return Promise.race([p,new Promise(function(r){setTimeout(function(){r({result:'TIMEOUT'})},ms)})])}; /* Pi 광고 응답이 멈춰도 버튼이 묶이지 않게 */
