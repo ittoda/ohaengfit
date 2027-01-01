@@ -40,7 +40,7 @@ function btn(){var b=document.getElementById('evBtn');if(!b){b=document.createEl
 function rmsg(r){if(!r)return;msgE=r!=='ok';msg=t(r==='ok'?'refOk':r)}
 function link(code){var u=C.link||location.origin;return u+(u.indexOf('?')<0?'?':'&')+'ref='+encodeURIComponent(code)}
 function amt(n){var l=L(),s;try{s=Number(n).toLocaleString(l==='fil'?'en':l)}catch(e){s=String(n)}return t(D&&D.pz&&D.pz.u==='sun'?'uSun':'uPt',s)}
-function pzBox(){var z=D&&D.pz;if(!z)return '<div class=pz>'+esc(t('prize'))+'<div style="font-weight:500;color:#5a3a00;margin-top:4px">'+(T[L()].pz||T.en.pz).map(function(x){return '<div>'+esc(x)+'</div>'}).join('')+'</div></div>';
+function pzBox(){var z=D&&D.pz;if(!z)return ''; // 상품 정보를 아직 못 받았으면 예전 Pi 상품 안내를 보여주지 않아요
  var q=T[L()].q||T.en.q,a=z.a.map(amt),f=function(s,v){return s.replace('{0}',v[0]).replace('{1}',v[1]||'').replace('{2}',v[2]||'')};
  var ls=[f(q[0],[a[0]]),f(q[1],[a[1]]),f(q[2],[a[2],a[3],a[4]]),f(q[3],[a[5]])];
  return '<div class=pz>'+esc(t('pzT'))+'<div style="font-weight:500;color:#5a3a00;margin-top:4px">'+ls.map(function(x){return '<div>'+esc(x)+'</div>'}).join('')+'</div><div style="font-weight:500;color:#7a5a20;font-size:12px;margin-top:6px">'+esc(t('chg'))+'<br>'+esc(t('cash'))+'</div></div>'+(D.my&&D.my.got?'<div class=msg style="font-weight:700">'+esc(t('got',amt(D.my.got)))+'</div>':'')}
@@ -65,6 +65,6 @@ var pend=null;try{pend=localStorage.getItem('ev_ref')}catch(e){}
 function load(){var r=pend&&tok()?pend:null;return api(r).then(function(j){if(j){D=j;if(r){rmsg(j.ref);pend=null;try{localStorage.removeItem('ev_ref')}catch(e){}}}render();return j})}
 // 초대 링크로 들어온 사람: 로그인되면 한 번 자동으로 등록
 var tries=0;(function poll(){if(pend&&tok()){load().then(function(j){if(j&&j.ref==='ok')open()})}else if(pend&&tries++<200)setTimeout(poll,3000)})();
-var EVOFF=true;function init(){if(!document.body)return setTimeout(init,300);api().then(function(j){if(j&&!j.off){EVOFF=false;btn();setInterval(btn,300)}})}init();
+var EVOFF=true;function init(){if(!document.body)return setTimeout(init,300);api().then(function(j){if(j&&!j.off){EVOFF=false;if(!D)D=j;btn();setInterval(btn,300)}})}init();
 window.EV_OPEN=open;
 })();
