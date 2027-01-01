@@ -169,6 +169,25 @@ select,input{width:100%;padding:11px;border:1px solid var(--ln);border-radius:10
 
 /* 일본어·중국어는 띄어쓰기가 없어 keep-all이면 줄이 안 바뀌고 화면 밖으로 넘침 */
 html[lang=ja] *,html[lang=zh] *{word-break:normal!important;line-break:strict}
+
+/* 첫 화면: 스크롤 없이 한 화면에 (화면 높이에 맞춰 줄어듦) */
+.intro{padding-top:calc(clamp(40px,6.5vh,52px) + env(safe-area-inset-top,0px));padding-bottom:clamp(8px,1.5vh,16px)}
+.intro .logo{width:clamp(60px,12.5vh,120px);height:clamp(60px,12.5vh,120px)}
+.intro h1{font-size:clamp(28px,5vh,40px);margin-top:clamp(6px,1.4vh,14px)}
+.intro .en{font-size:clamp(12px,1.8vh,14px);margin-top:clamp(2px,.6vh,5px)}
+.intro .tag{font-size:clamp(12px,1.75vh,13.5px);line-height:1.55;margin-top:clamp(6px,1.4vh,14px)}
+.intro .ipv{margin:clamp(8px,1.8vh,18px) auto 0;padding:clamp(12px,2vh,18px) clamp(14px,2.2vh,20px)}
+.intro .ipv .ipv-m{width:clamp(40px,6.5vh,56px);height:clamp(40px,6.5vh,56px);font-size:clamp(20px,3.2vh,28px)}
+.intro .ipv .ipt{margin-top:clamp(6px,1.2vh,12px);font-size:clamp(13.5px,2vh,15px);line-height:1.5}
+.intro .ipv .ipt b{font-size:clamp(15px,2.2vh,17px)}
+.intro .ipv-f{margin-top:clamp(6px,1.2vh,12px);padding-top:clamp(6px,1.2vh,10px);font-size:clamp(12px,1.7vh,13px)}
+.intro .ipv .ipc{margin-top:4px;font-size:clamp(10.5px,1.5vh,11.5px)}
+.intro .bot{margin-top:clamp(10px,2vh,22px)}
+.intro .pibtn{padding:clamp(12px,1.9vh,15px);font-size:clamp(16px,2.3vh,18px)}
+.intro .foot{margin-top:clamp(8px,1.4vh,14px)}
+.intro .ver{margin-top:4px}
+.w:has(>.intro){padding-top:0;padding-bottom:0}
+.intro{min-height:100vh;min-height:100dvh}
 </style>
 </head>
 <body>
