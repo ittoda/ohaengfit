@@ -188,6 +188,10 @@ html[lang=ja] *,html[lang=zh] *{word-break:normal!important;line-break:strict}
 .intro .ver{margin-top:4px}
 .w:has(>.intro){padding-top:0;padding-bottom:0}
 .intro{min-height:100vh;min-height:100dvh}
+/* 낮은 화면(360x640 등)에서 긴 언어(de·ru·el·fr)도 스크롤 없이: 로고·간격을 한 단계 더 줄이고, 아래 링크는 단어 중간에서 줄바꿈하지 않게 */
+.intro .foot a{white-space:nowrap}.intro .foot{flex-wrap:wrap;justify-content:center;row-gap:0}
+@media (min-height:701px) and (max-height:800px){.intro .logo{width:11vh;height:11vh}.intro .tag{line-height:1.45}.intro .bot{margin-top:10px}}
+@media (max-height:700px){.intro{padding-top:calc(40px + env(safe-area-inset-top,0px))}.intro .logo{width:clamp(52px,10vh,70px);height:clamp(52px,10vh,70px)}.intro h1{font-size:clamp(26px,4.5vh,32px);margin-top:4px}.intro .tag{line-height:1.45;margin-top:6px}.intro .ipv{margin-top:8px}.intro .ipv .ipt{margin-top:6px;line-height:1.45}.intro .ipv-f{margin-top:6px;padding-top:6px}.intro .bot{margin-top:10px}.intro .foot{margin-top:6px;font-size:12px}.intro .ver{margin-top:2px}}
 </style>
 </head>
 <body>
