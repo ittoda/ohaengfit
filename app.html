@@ -328,7 +328,7 @@ if(!nt){var hi=Math.floor(((h+1)%24)/2);P.push([((ds%5)*2+hi)%10,hi])}
 return {P:P,ds:ds}}
 
 /* ===== 내 정보 ===== */
-var ME=ls('oh_me'),LIFE=ls('oh_life');   // {y,m,d,cal:'s'|'l',lp,si(-1 모름),sx:'f'|'m'}
+var ME=ohMeFix(ls('oh_me')),LIFE=ls('oh_life');   // {y,m,d,cal:'s'|'l',lp,si(-1 모름),sx:'f'|'m'}
 var PHOTO=ls('oh_photo');
 function calc(){return calcOf(ME)}
 function calcOf(ME){if(!ME)return null;var sol,lun;
@@ -370,9 +370,15 @@ function piTok(){try{var s=window.PI_SESSION||(window.parent&&window.parent.PI_S
 var PUSHT=null;
 function cloudPush(){clearTimeout(PUSHT);PUSHT=setTimeout(function(){var tk=piTok();if(!tk||!ME)return;
   try{fetch('/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,data:{me:ME,lang:LANG,bgm:BGMON,mate:MATE||null,life:LIFE||null,act:ACT||{}}})}).catch(function(){})}catch(e){}},400)}
+// 서버·기기에 저장된 생년월일 값이 깨져 있으면(문자·범위 밖) 쓰지 않아요
+function ohMeFix(o){if(!o||typeof o!='object')return null;var y=+o.y,m=+o.m,d=+o.d,si=+o.si;
+  if(!isFinite(y)||!isFinite(m)||!isFinite(d)||y%1||m%1||d%1||y<1900||y>2100||m<1||m>12||d<1||d>31)return null;
+  var r={};for(var k in o)r[k]=o[k];r.y=y;r.m=m;r.d=d;r.cal=o.cal=='l'?'l':'s';r.lp=!!o.lp;r.si=isFinite(si)&&si%1==0&&si>=-1&&si<=11?si:-1;if(o.sx!='f'&&o.sx!='m')r.sx='f';return r}
+// 응답이 오지 않아도 정해진 시간이 지나면 기다리기를 멈춰요 (로그인 중… 에서 멈추지 않게)
+function ohWait(p,ms){return Promise.race([Promise.resolve(p),new Promise(function(res){setTimeout(function(){res(null)},ms)})])}
 async function cloudPull(){var tk=piTok();if(!tk)return;ckLoad();
   try{var r=await fetch('/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk})});if(!r.ok)return;var j=await r.json(),d=j&&j.data;if(!d)return;
-    if(d.me&&d.me.y){ME=d.me;ls('oh_me',ME);C=calc()}
+    var nm=ohMeFix(d.me);if(nm){ME=nm;ls('oh_me',ME);C=calc()}
     if(d.mate&&d.mate.y){MATE=d.mate;ls('oh_mate',MATE)}if(d.life&&typeof d.life=='object'){LIFE=d.life;ls('oh_life',LIFE)}if(d.act&&typeof d.act=='object'){for(var dk in d.act)ACT[dk]=1;ls('oh_act',ACT)}
     if(d.lang&&LANGS.some(function(l){return l[0]==d.lang})&&!new URLSearchParams(location.search).get('lang')){LANG=d.lang;ls('oh_lang',LANG)}
     if(typeof d.bgm=='boolean'){BGMON=d.bgm;ls('oh_bgm',BGMON);if(!BGMON&&BGM)BGM.pause()}}catch(e){}}
@@ -402,8 +408,8 @@ function introView(){return '<div class="intro"><div class="ltop">'+langSel()+'<
  introPreview()+'<div class="bot"><button class="btn pibtn" id="piBtn" onclick="login()">π '+t('Pi로 로그인')+'</button><div class="foot"><a href="privacy.html">'+t('개인정보처리방침')+'</a><span>·</span><a href="terms.html">'+t('이용약관')+'</a><span>·</span><a href="#" onclick="about();return false">'+t('앱 소개')+'</a></div><div class="ver">'+t('버전')+' 2.0.0 · © 2026 '+t('오행핏')+'</div></div></div>'}
 function about(){openSheet('<h2 style="display:flex;align-items:center;gap:8px"><span style="width:30px;height:30px;display:inline-block">'+LOGO+'</span>'+t('오행핏')+' · Wellbeing Life</h2><p class="p">'+t('생년월일시로 나의 오행(목·화·토·금·수) 기운을 읽고, 한 해와 오늘의 흐름을 알려 주는 앱이에요.')+'</p><p class="p"><b>'+t('무료')+'</b> '+[t('🌤️ 오늘의 기운 미리보기'),t('오늘의 노래와 글귀'),t('출석 체크')].join(' · ')+'<br><b>🪙 '+t('포인트')+'</b> '+[t('오늘의 운세')+' 10',t('토정비결')+' 150',t('사주팔자')+' 200',t('궁합')+' 500'].join(' · ')+'<br><b>👑 '+t('프리미엄')+' 0.1π</b> '+[t('나의 몸 분석'),t('나에게 맞는 음식'),t('운동 따라하기'),t('영양 가이드'),t('나의 손금')].join(' · ')+'</p><p class="note">'+t('포인트는 출석 체크와 광고로 모아요. 사거나 팔 수 없어요.')+'</p><p class="note">'+t('생년월일은 내 Pi 계정에만 저장돼요. 운세는 재미와 참고용이고, 건강 정보는 의료 상담을 대신하지 않아요.')+'</p><p class="note">'+t('버전')+' 2.0.0</p><button class="btn ghost" onclick="closeSheet()">'+t('닫기')+'</button>')}
 async function login(){var b=$('#piBtn');bgmOn();
-  try{b.disabled=true;b.textContent=t('Pi 로그인 중…');var f=window.piLogin||(window.parent&&window.parent!==window&&window.parent.piLogin);if(f){var s=await f();if(s&&s.username)PINAME=s.username;await cloudPull()}}catch(e){}
-  go(C?'home':'form')}
+  try{b.disabled=true;b.textContent=t('Pi 로그인 중…');var f=window.piLogin||(window.parent&&window.parent!==window&&window.parent.piLogin);if(f){var s=await ohWait(f(),45000);if(s&&s.username)PINAME=s.username;if(s)await ohWait(cloudPull(),8000)}}catch(e){}
+  if(b){b.disabled=false;b.textContent='π '+t('Pi로 로그인')}go(C?'home':'form')}
 /* ===== 배경음악 (가야금·대금) ===== */
 var BGM=null,BGMON=ls('oh_bgm');if(BGMON===null)BGMON=false;
 function bgmOn(){if(!BGMON)return;try{if(!BGM){BGM=new Audio('bgm.mp3');BGM.loop=true;BGM.volume=.3}BGM.play().catch(function(){})}catch(e){}}
